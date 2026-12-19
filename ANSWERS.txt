@@ -3,12 +3,13 @@
  Candidate Management Service (Java 21, Spring Boot 3.5)
 ===============================================================================
 
-This file answers every question asked in the assignment document, in order.
-More detail: README.md (how to run), docs/DESIGN.md (design), docs/AI_USAGE.md (AI).
+These are my answers to the questions in the assignment, in the same order.
+For more detail I have also written README.md (how to run), docs/DESIGN.md
+(design) and docs/AI_USAGE.md (how I used AI).
 
 
 -------------------------------------------------------------------------------
- PART 1 - REQUIREMENTS: HOW EACH ONE IS MET
+ PART 1 - REQUIREMENTS: HOW I MET EACH ONE
 -------------------------------------------------------------------------------
 
  Create candidate      POST   /api/v1/candidates          -> 201 + Location header
@@ -32,106 +33,128 @@ More detail: README.md (how to run), docs/DESIGN.md (design), docs/AI_USAGE.md (
 -------------------------------------------------------------------------------
 
 Q1. Where did you use AI?
-    Tool: GitHub Copilot in VS Code (agent mode).
-    - Requirements: turned the assignment PDF into a checklist.
-    - Design: proposed stack, layers, data model, API shape, search approach.
-    - Code: entity, Flyway SQL, DTOs, service, search Specifications,
-      controller, exception handler, logging filter.
-    - Tests: unit, controller, repository and integration tests.
-    - Build/verification: ran the build and tests, read failures, fixed them,
-      started the app and called the real endpoints.
-    - Documentation: drafts of README, design doc and AI usage doc.
+    I used GitHub Copilot in VS Code (agent mode) throughout the project:
+    - Requirements: I had it turn the assignment PDF into a checklist, which I
+      then used to make sure I did not miss anything.
+    - Design: I used it to discuss options for the stack, layers, data model,
+      API shape and search approach. I made the final decisions.
+    - Code: it generated the first version of the entity, Flyway SQL, DTOs,
+      service, search Specifications, controller, exception handler and the
+      logging filter.
+    - Tests: it generated unit, controller, repository and integration tests
+      from my requirement checklist.
+    - Build: it ran the build and tests in the terminal so I could see failures
+      quickly and fix them.
+    - Documentation: it drafted the README and documents, which I reviewed and
+      edited.
 
 Q2. How did you use it?
-    As a pair programmer, in small steps: describe the requirement, review the
-    generated code, ask "why" for each decision, run it, then accept / change /
-    reject. AI was also used as a reviewer to look for security and performance
-    problems (SQL injection, N+1 queries, PII in logs, etc.).
+    I used it like a pair programmer and worked in small steps: I described one
+    requirement, reviewed what it generated, asked "why" for each decision, ran
+    it, and then accepted, changed or rejected it. I also used it as a reviewer,
+    asking it to look for security and performance problems such as SQL
+    injection, N+1 queries and personal data in logs.
 
 Q3. How did you validate its output?
-    1. Compile + the full test suite must be green (./mvnw test -> 32 passed).
-    2. Tests assert real behaviour and edge cases, not only the happy path:
-       LIKE wildcard escaping, "must have ALL skills", correct pagination
-       totals with the skills filter, case-insensitive duplicate e-mail,
-       optimistic-lock version increments, page-size cap.
-    3. Ran the packaged jar and called it: health, create, search, an invalid
-       request (checked the real error body), Swagger UI. Restarted the app and
-       read the record again -> data persisted.
-    4. Checked the log lines: every line has the request id, no PII.
-    5. Line-by-line code review for correctness and security.
+    1. I did not accept anything until the code compiled and the full test
+       suite passed (./mvnw test -> 32 tests passed).
+    2. I made sure the tests check real behaviour and edge cases, not only the
+       happy path: LIKE wildcard escaping, "must have ALL skills", correct
+       pagination totals with the skills filter, case-insensitive duplicate
+       e-mail, version increments for optimistic locking, and the page-size cap.
+    3. I ran the packaged jar and called it myself: health, create, search, an
+       invalid request (to see the real error body) and Swagger UI. Then I
+       restarted the application and read the record again to prove the data
+       is persisted.
+    4. I checked the logs: every line has the request id and no personal data.
+    5. I reviewed the code line by line for correctness and security.
 
 Q4. What changes did you make to AI-generated output?
-    - Fixed a compile error in a generated test: verify(...).delete(any()) was
-      ambiguous in Spring Data 3.5 -> changed to any(Candidate.class).
-    - Build: default Maven mirror unreachable -> resolved from Maven Central and
-      added the Maven wrapper so reviewers need no Maven install.
-    - Skill filter: JOIN replaced by an IN-subquery (GROUP BY/HAVING COUNT) to
-      avoid duplicate rows and wrong page counts; added a test proving it.
-    - Added LIKE escaping so "%" and "_" in search text are literal.
-    - Pinned enum column to VARCHAR so Hibernate schema validation matches the
-      Flyway DDL on H2 and PostgreSQL.
-    - Replaced Spring Page JSON with an explicit PageResponse (stable contract).
-    - Removed query strings and e-mails from logs / exception messages (PII).
-    - Validated incoming X-Request-Id against a strict pattern (log injection).
-    - Clean-ups (imports instead of fully-qualified names, etc.).
+    - A generated test did not compile: verify(...).delete(any()) was ambiguous
+      in Spring Data 3.5. I changed it to any(Candidate.class).
+    - My default Maven mirror was unreachable, so I resolved dependencies from
+      Maven Central and added the Maven wrapper so reviewers do not need Maven.
+    - For the skill filter I used an IN-subquery (GROUP BY / HAVING COUNT)
+      instead of a JOIN, to avoid duplicate rows and wrong page counts, and I
+      added a test to prove it.
+    - I added LIKE escaping so "%" and "_" in search text are matched literally.
+    - I pinned the enum column to VARCHAR so Hibernate's schema validation
+      matches my Flyway DDL on both H2 and PostgreSQL.
+    - I replaced Spring's Page JSON with my own PageResponse so the API
+      contract is stable.
+    - I removed query strings and e-mails from logs and exception messages,
+      because they are personal data.
+    - I validate the incoming X-Request-Id against a strict pattern to prevent
+      log injection.
+    - Smaller clean-ups, such as imports instead of fully-qualified names.
 
 Q5. Where did you choose NOT to follow an AI recommendation, and why?
-    - Spring Security + JWT right now      -> deferred. With no real identity
-      provider it would be a fake that adds complexity, not security. The
-      production design is documented instead (OAuth2 resource server + roles).
-    - ddl-auto=update                      -> rejected. Flyway migrations are
-      versioned and reviewable; Hibernate only validates.
-    - Lombok / MapStruct                   -> not used. Records + a small
-      explicit mapper are easier to read and debug.
-    - Service interface + Impl class       -> not used. Only one implementation.
-    - JOIN + DISTINCT for skill filter     -> rejected (duplicates, slow count).
-    - ETag / If-Match                      -> deferred; @Version already
-      prevents lost updates on the server. Listed as next step.
+    - Spring Security + JWT now: I deferred it. Without a real identity
+      provider it would be a fake that adds complexity but not real security,
+      so I documented the production design instead (OAuth2 resource server +
+      roles).
+    - ddl-auto=update: I rejected it. I prefer Flyway migrations because they
+      are versioned and reviewable; Hibernate only validates the schema.
+    - Lombok / MapStruct: I did not use them. Records and a small explicit
+      mapper are easier to read and debug.
+    - Service interface + Impl class: I did not add it because there is only
+      one implementation.
+    - JOIN + DISTINCT for the skill filter: I rejected it because of duplicate
+      rows and a slow count query.
+    - ETag / If-Match: I deferred it. @Version already prevents lost updates on
+      the server, and I listed it as a next step.
 
 
 -------------------------------------------------------------------------------
- PART 3 - ENGINEERING EXPECTATIONS (one answer per item in the document)
+ PART 3 - ENGINEERING EXPECTATIONS (my answer for each item in the document)
 -------------------------------------------------------------------------------
 
 Code quality
-    Small focused classes, constructor injection, immutable records for DTOs,
-    no dead code, meaningful names, comments only where the "why" is not obvious.
+    I kept classes small and focused, used constructor injection and immutable
+    records for DTOs, used meaningful names, and only added comments where the
+    "why" is not obvious from the code.
 
 Maintainability
-    Layered packages (api / service / repository / domain / config / exception
-    / util). API DTOs are separate from the entity so the API and the database
-    can change independently. Normalisation logic lives in one place
-    (TextNormalizer) and is shared by the write path and the search path.
+    I split the code into layers (api / service / repository / domain / config /
+    exception / util). I kept the API DTOs separate from the entity so the API
+    and the database can change independently. I put the normalisation logic in
+    one place (TextNormalizer) and use it for both saving and searching, so
+    the two can never disagree.
 
 Scalability
-    Stateless service (scale horizontally behind a load balancer), mandatory
-    pagination with a hard cap of 100, indexes on every filter/sort column,
-    sort-field whitelist, PostgreSQL profile ready. Growth plan: Part 4.
+    The service is stateless, so I can scale it horizontally behind a load
+    balancer. Pagination is mandatory with a hard cap of 100, every filter/sort
+    column is indexed, sorting is restricted to a whitelist, and a PostgreSQL
+    profile is ready. My growth plan is in Part 4.
 
 Performance
-    - Skills for a page are batch-loaded (default_batch_fetch_size=100):
-      2 queries per page instead of N+1.
-    - Skill filter is a subquery (no JOIN fan-out, cheap COUNT).
-    - open-in-view disabled; read-only transactions for reads.
-    - Indexes: status, last_name, years_of_experience, created_at,
-      (skill, candidate_id), unique email.
+    - I batch-load skills for a whole page (default_batch_fetch_size=100), so a
+      page needs 2 queries instead of N+1.
+    - I implemented the skill filter as a subquery, so there is no JOIN fan-out
+      and the COUNT query stays cheap.
+    - I disabled open-in-view and use read-only transactions for reads.
+    - I added indexes on status, last_name, years_of_experience, created_at,
+      (skill, candidate_id), and a unique index on email.
 
 Security
-    Input validation + size limits, parameterised queries (no SQL injection),
-    LIKE escaping, no mass assignment (id/version/timestamps not accepted from
-    clients), no stack traces / SQL in responses, PII-free logs, log-injection-
-    safe request ids, page-size cap, H2 console disabled, DB credentials from
-    environment variables. Authentication: designed, not implemented (see Q5).
+    I validate every input and limit sizes, use parameterised queries (no SQL
+    injection), escape LIKE wildcards, and do not accept id/version/timestamps
+    from clients (no mass assignment). Responses never contain stack traces or
+    SQL, logs contain no personal data, request ids are validated against log
+    injection, page size is capped, the H2 console is disabled, and database
+    credentials come from environment variables. I designed authentication but
+    did not implement it (see Q5).
 
 Error handling
-    One GlobalExceptionHandler -> RFC 9457 problem+json for everything:
-    field-level validation errors, malformed JSON, bad enum values (names the
-    field), unknown sort field, not found, duplicate e-mail, concurrent update,
-    DB constraint violations (race-condition safety net), and a generic 500 that
-    hides internals but logs the stack trace under the same requestId.
+    I use one GlobalExceptionHandler that returns RFC 9457 problem+json for
+    everything: field-level validation errors, malformed JSON, bad enum values
+    (naming the field), unknown sort field, not found, duplicate e-mail,
+    concurrent update, database constraint violations (a safety net for race
+    conditions), and a generic 500 that hides internals but logs the stack
+    trace under the same requestId.
 
 Testing
-    Test pyramid, 32 tests, no external services needed:
+    I followed a test pyramid with 32 tests that need no external services:
     - CandidateServiceTest        unit (Mockito) - business rules
     - CandidateControllerTest     web slice      - HTTP contract and errors
     - CandidateSpecificationsTest JPA slice      - every filter on real SQL
@@ -139,27 +162,32 @@ Testing
                                                    conflicts, pagination
 
 API design
-    REST resources under /api/v1 (versioned). Correct verbs and status codes
-    (201 + Location, 204, 404, 409). PUT = replace, PATCH = partial. Search via
-    GET query params (bookmarkable/cacheable). Stable page envelope. Swagger UI
-    generated from code at /swagger-ui.html.
+    I designed REST resources under /api/v1 so the API is versioned. I use the
+    correct verbs and status codes (201 + Location, 204, 404, 409). PUT replaces
+    the whole candidate, PATCH changes only the fields sent. Search uses GET
+    query parameters, so it is bookmarkable and cacheable. I return a stable
+    page envelope, and Swagger UI is generated from the code at
+    /swagger-ui.html.
 
 Data modelling
-    candidate table + candidate_skill table (1-to-many). Email is the natural
-    unique key, stored lower-case so uniqueness is case-insensitive. Skills
-    stored lower-case for case-insensitive, index-friendly matching. Status is a
-    VARCHAR with a CHECK constraint; experience has a 0-60 CHECK. Optimistic
-    locking with a version column. Timestamps in UTC.
+    I used a candidate table and a candidate_skill table (one-to-many). Email is
+    the natural unique key and I store it in lower case so uniqueness is
+    case-insensitive. I also store skills in lower case for case-insensitive,
+    index-friendly matching. Status is a VARCHAR with a CHECK constraint, and
+    experience has a 0-60 CHECK. I use a version column for optimistic locking
+    and store timestamps in UTC.
 
 Logging
-    Every request gets an X-Request-Id (reused if the client sends a valid one),
-    stored in the MDC so every log line contains it, returned in the response
-    header and in error bodies. One access-log line per request (method, path,
-    status, duration). Business events log only ids, never personal data.
+    Every request gets an X-Request-Id (I reuse the client's one if it is
+    valid). I put it in the MDC so every log line contains it, and I return it
+    in the response header and in error bodies. I write one access-log line per
+    request (method, path, status, duration). Business events log only ids,
+    never personal data.
 
 Documentation
-    README.md (run, test, API, examples, errors), docs/DESIGN.md (design and
-    trade-offs), docs/AI_USAGE.md, this file, and Swagger UI.
+    I wrote README.md (run, test, API, examples, errors), docs/DESIGN.md
+    (design and trade-offs), docs/AI_USAGE.md and this file. The API is also
+    documented in Swagger UI.
 
 
 -------------------------------------------------------------------------------
@@ -167,31 +195,42 @@ Documentation
  (many more users and records)
 -------------------------------------------------------------------------------
 
-Principle: measure first (metrics, slow-query logs), then apply the next step.
+My principle: measure first (metrics, slow-query logs), then apply the next
+step. I would not add complexity before the numbers show it is needed.
 
 Stage 1 - production baseline (up to ~1 million candidates, hundreds of users)
-    - PostgreSQL (profile already exists), backups, tuned connection pool.
-    - Several stateless app instances behind a load balancer.
-    - Authentication/authorisation (OAuth2/JWT, roles), API-gateway rate limits.
-    - Metrics (Micrometer/Prometheus), tracing (OpenTelemetry), alerting.
-    - pg_trgm GIN indexes so "contains" text search uses an index.
+    - I would move to PostgreSQL (the profile already exists), with backups and
+      a tuned connection pool.
+    - I would run several stateless instances behind a load balancer.
+    - I would add authentication/authorisation (OAuth2/JWT, roles) and rate
+      limits at the API gateway.
+    - I would add metrics (Micrometer/Prometheus), tracing (OpenTelemetry) and
+      alerting.
+    - I would add pg_trgm GIN indexes so the "contains" text search can use an
+      index.
 
 Stage 2 - large data (millions to hundreds of millions of candidates)
-    - Keyset (cursor) pagination instead of OFFSET; drop/approximate COUNT(*).
-    - Dedicated search engine (OpenSearch/Elasticsearch). PostgreSQL remains the
-      source of truth; changes flow through the transactional outbox pattern
-      (or CDC with Debezium) and are indexed asynchronously. Gives relevance
-      ranking, fuzzy matching, synonyms (JS = JavaScript), facets, fast filters.
-    - Read replicas for read-heavy traffic.
-    - Redis cache for hot candidate reads, invalidated on update.
-    - Skills become a reference table with a taxonomy/synonyms.
+    - I would switch to keyset (cursor) pagination instead of OFFSET and drop or
+      approximate COUNT(*).
+    - I would add a dedicated search engine (OpenSearch/Elasticsearch).
+      PostgreSQL stays the source of truth; changes flow through the
+      transactional outbox pattern (or CDC with Debezium) and are indexed
+      asynchronously. This gives relevance ranking, fuzzy matching, synonyms
+      (JS = JavaScript), facets and fast filters.
+    - I would add read replicas for read-heavy traffic.
+    - I would add a Redis cache for frequently read candidates, invalidated on
+      update.
+    - I would turn skills into a reference table with a taxonomy/synonyms.
 
 Stage 3 - very large / multi-tenant platform
-    - Partition or shard by tenant (agency/company), also the security boundary.
-    - Split into services (profile, search, documents/CVs, pipeline) with
-      events between them - only when team size and release independence need it.
-    - Bulk import/export as asynchronous jobs (queue + workers).
-    - GDPR: retention and erasure jobs, PII field encryption, audit log.
+    - I would partition or shard by tenant (agency/company), which is also the
+      security boundary.
+    - I would split into services (profile, search, documents/CVs, pipeline)
+      with events between them - but only when team size and independent
+      releases really need it.
+    - I would run bulk import/export as asynchronous jobs (queue + workers).
+    - For GDPR I would add retention and erasure jobs, encryption of personal
+      data fields, and an audit log.
 
 
 -------------------------------------------------------------------------------
@@ -203,44 +242,47 @@ Stage 3 - very large / multi-tenant platform
  3. Automated tests ................. src/test/java  (./mvnw test)
  4. Technical/design document ....... docs/DESIGN.md
  5. AI usage document ............... docs/AI_USAGE.md
- Git repository ...................... local git repo with commit history;
-                                       push it to GitHub and share the link.
+ Git repository ...................... Git repository with commit history
+                                       (link shared with the submission).
 
 
 -------------------------------------------------------------------------------
- PART 6 - PREPARING FOR "EXPLAIN / CHANGE / DEBUG / EXTEND" IN THE INTERVIEW
+ PART 6 - HOW I WOULD EXPLAIN, CHANGE, DEBUG AND EXTEND MY SOLUTION
 -------------------------------------------------------------------------------
 
-Request flow (POST):
+How a request flows (POST):
     RequestCorrelationFilter (request id) -> CandidateController (@Valid)
     -> CandidateService.create (normalise, check e-mail, saveAndFlush)
     -> CandidateRepository -> DB -> CandidateMapper.toResponse -> 201.
-    Any exception -> GlobalExceptionHandler -> problem+json.
+    If anything throws, GlobalExceptionHandler turns it into problem+json.
 
-How to add a new field (e.g. "linkedinUrl"):
-    1. New migration V2__add_linkedin_url.sql (ALTER TABLE candidate ADD ...).
-       Never edit V1 - Flyway checksums would fail.
-    2. Add the field to Candidate entity.
+How I would add a new field (e.g. "linkedinUrl"):
+    1. Create a new migration V2__add_linkedin_url.sql (ALTER TABLE candidate
+       ADD ...). I never edit V1, because Flyway checksums would fail.
+    2. Add the field to the Candidate entity.
     3. Add it to CandidateRequest / CandidatePatchRequest (with validation)
-       and CandidateResponse.
+       and to CandidateResponse.
     4. Map it in CandidateMapper (full update, patch, response).
     5. Add tests (validation + round trip in the integration test).
 
-How to add a new filter (e.g. "company"):
-    1. Add the param to CandidateSearchCriteria (+ validation).
+How I would add a new filter (e.g. "company"):
+    1. Add the parameter to CandidateSearchCriteria (with validation).
     2. Add one predicate in CandidateSpecifications.from(...).
-    3. Add an index in a new migration if it is selective.
+    3. Add an index in a new migration if the filter is selective.
     4. Add a case to CandidateSpecificationsTest.
 
-How to debug a production error:
-    The client gets a requestId in the error body / X-Request-Id header.
-    Search the logs for that id -> access-log line + full stack trace.
+How I would debug a production error:
+    The client receives a requestId in the error body and in the X-Request-Id
+    header. I search the logs for that id and find the access-log line and the
+    full stack trace for that exact request.
 
-Why saveAndFlush (not save)?
-    Forces the INSERT/UPDATE inside the service so DB constraint errors surface
-    there, and the returned version/updatedAt values are already current.
+Why I used saveAndFlush instead of save:
+    It forces the INSERT/UPDATE to run inside the service, so database
+    constraint errors appear there, and the returned version/updatedAt values
+    are already up to date.
 
-Why is email checked in code AND unique in the DB?
-    Code check gives a clean 409 message; the DB constraint protects against two
-    concurrent requests (the handler turns that into 409 as well).
+Why I check the email in code AND make it unique in the database:
+    The code check gives a clean 409 message. The database constraint protects
+    against two requests arriving at the same time, and my exception handler
+    turns that case into a 409 as well.
 ===============================================================================
